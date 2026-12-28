@@ -13,8 +13,6 @@ data
 reports
 docs
 tests
-infra
-web
 *.md
 !README.md
 .env
