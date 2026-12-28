@@ -8,15 +8,15 @@ from fastapi.testclient import TestClient
 from mcp.client import Client
 from psycopg.conninfo import make_conninfo
 
+from conftest import needs_database, quiet
 from opspulse import agent, desk
 from opspulse.sync import sync
-from test_sync import client, conn, database, needs_database, quiet, server  # noqa: F401
 
 pytestmark = needs_database
 
 
 @pytest.fixture
-def page(conn, client):  # noqa: F811
+def page(conn, client):
     os.environ["PROVIDER_BASE_URL"] = str(client.base_url)
     desk.desk = desk.Desk()
     # Without `with`, so that nothing sells or copies in the background.
@@ -27,7 +27,7 @@ def shown(page):
     return page.get("/api/state").raise_for_status().json()
 
 
-def test_the_page_tells_what_is_new_from_what_is_wrong(page, client, conn):  # noqa: F811
+def test_the_page_tells_what_is_new_from_what_is_wrong(page, client, conn):
     sync(conn, client, log=quiet)
     state = shown(page)
     assert (state["total"], state["first"], len(state["orders"])) == (57, 0, 57)
@@ -42,7 +42,7 @@ def test_the_page_tells_what_is_new_from_what_is_wrong(page, client, conn):  # n
     assert not any(order["wrong"] for order in shown(page)["orders"])
 
 
-def test_a_broken_order_that_is_still_to_come(page, client, conn):  # noqa: F811
+def test_a_broken_order_that_is_still_to_come(page, client, conn):
     sync(conn, client, log=quiet)
     page.post("/api/do/break").raise_for_status()
     client.post("/v1/admin/clock", json={"orders": 3})
@@ -66,7 +66,7 @@ def ask_agent(tool, **arguments):
     return asyncio.run(ask())
 
 
-def test_an_agent_gets_fresh_orders_or_a_clear_no(page, client, conn, monkeypatch):  # noqa: F811
+def test_an_agent_gets_fresh_orders_or_a_clear_no(page, client, conn, monkeypatch):
     assert "never complete" in str(ask_agent("summary").content)
     assert page.get("/health").status_code == 503
     sync(conn, client, log=quiet)
