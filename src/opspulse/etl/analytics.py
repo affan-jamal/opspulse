@@ -1,8 +1,6 @@
-"""Analytics: the two reference marts.
+"""Analytics: two summary tables, one per order and one per day.
 
-All other marts are written once, in SQL, over the ingested database (see docs/ROADMAP.md).
-These two stay in pandas as a test oracle for those views. Both are built from
-per-order pre-aggregates, so items x payments never fan out into double counting.
+Both are built from per-order pre-aggregates, so items x payments never fan out into double counting.
 """
 
 import numpy as np
