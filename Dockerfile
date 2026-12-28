@@ -1,8 +1,6 @@
 # syntax=docker/dockerfile:1.7
 #
-# One image for every OpsPulse service (ETL now; provider API, ingestion worker and
-# analytics API later). Compose picks the command. Builds for amd64 and arm64
-# (Oracle Cloud's free Ampere VMs are arm64).
+# One image for everything: ETL, partner's API, sync, live page, agent. Compose picks the command.
 
 ARG PYTHON_VERSION=3.13
 ARG UV_VERSION=0.12.23
@@ -22,17 +20,17 @@ WORKDIR /src
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
-    uv sync --frozen --no-dev --all-extras --no-install-project
+    uv sync --frozen --no-dev --no-install-project
 
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --all-extras --no-editable
+    uv sync --frozen --no-dev --no-editable
 
 # ---- runtime: just Python, the venv and a non-root user ----
 FROM python:${PYTHON_VERSION}-slim-trixie AS runtime
 LABEL org.opencontainers.image.source="https://github.com/affan-jamal/opspulse" \
-      org.opencontainers.image.description="OpsPulse: operations intelligence on the Olist dataset"
+      org.opencontainers.image.description="OpsPulse: an exact copy of a partner's orders"
 
 RUN groupadd --system --gid 1000 opspulse \
     && useradd --system --uid 1000 --gid opspulse --home-dir /app --no-create-home opspulse
@@ -47,4 +45,4 @@ WORKDIR /app
 RUN mkdir -p data/raw/olist reports/data_quality && chown -R opspulse:opspulse /app
 USER opspulse
 
-CMD ["opspulse-etl", "--help"]
+CMD ["opspulse", "--help"]

@@ -1,81 +1,91 @@
-# OpsPulse local stack. Services join in phase order; profiles keep `up` lean.
+# docker compose run --rm etl                    # 1. check the raw files and build the tables
+# docker compose run --rm load                   # 2. give them to the shop's system
+# docker compose up -d                           # 3. the shop's API, and the live page with its sync
+#                                                #    http://localhost:8000
+# docker compose run --rm load opspulse check    # compare the copy with the shop, row by row
 #
-#   docker compose run --rm etl                 # Phase 1: full ETL run (default command)
-#   docker compose run --rm etl opspulse-etl verify
-#   docker compose up -d postgres               # Phase 2+
-#   docker compose --profile tools up -d        # + Adminer DB browser on http://localhost:8080
-#   docker compose --profile worker up -d       # + Redis for the Phase 4 sync worker
-#
-# Ports bind to 127.0.0.1 only: Docker bypasses host firewalls such as ufw, so
-# publishing on 0.0.0.0 would expose the database on a cloud VM.
+# Ports bind to 127.0.0.1 only: Docker goes around host firewalls such as ufw.
 
 name: opspulse
 
 x-app: &app
-  image: ${OPSPULSE_IMAGE:-opspulse:local}
-  build:
-    context: .
-  env_file:
-    - path: .env
-      required: false
-  environment:
-    OPSPULSE_ROOT: /app
-    # Same credentials as .env, but the in-network hostnames instead of localhost.
-    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-opspulse}:${POSTGRES_PASSWORD:-opspulse}@postgres:5432/${POSTGRES_DB:-opspulse}
-    REDIS_URL: redis://redis:6379/0
+  image: opspulse:local
+  build: .
+  environment: &environment
+    DATABASE_URL: postgresql://opspulse:${POSTGRES_PASSWORD:-opspulse}@postgres:5432/opspulse
+    PROVIDER_API_KEY: ${PROVIDER_API_KEY:-local-only}
+    PROVIDER_BASE_URL: http://provider:8001
 
 services:
   etl:
     <<: *app
-    profiles: ["etl"]
+    profiles: ["tools"]
     command: ["opspulse-etl", "run"]
     volumes:
       - ./data:/app/data
-      - ./data/raw:/app/data/raw:ro # the source stays immutable, even inside the container
+      - ./data/raw:/app/data/raw:ro # the source stays as it is, even inside the container
       - ./reports:/app/reports
+
+  load:
+    <<: *app
+    profiles: ["tools"]
+    command: ["opspulse", "load", "--now", "2017-03-01"] # early, so that the shop has a future
+    volumes:
+      - ./data:/app/data:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  provider:
+    <<: *app
+    restart: unless-stopped
+    command: ["opspulse", "provider", "--host", "0.0.0.0"]
+    ports:
+      - "127.0.0.1:8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Runs the sync as a process that the page can kill. Without the page it would be
+  # ["opspulse", "sync", "--every", "30"].
+  desk:
+    <<: *app
+    restart: unless-stopped
+    command: ["opspulse", "desk", "--host", "0.0.0.0"]
+    ports:
+      - "127.0.0.1:${DESK_PORT:-8000}:8000"
+    depends_on:
+      - provider
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+
+  # Started by an AI assistant for as long as it needs it: docker compose run --rm -T agent
+  agent:
+    <<: *app
+    profiles: ["tools"]
+    command: ["opspulse", "agent"]
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-opspulse}
-      POSTGRES_USER: ${POSTGRES_USER:-opspulse}
+      POSTGRES_USER: opspulse
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-opspulse}
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
-      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+      - database:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U opspulse"]
       interval: 5s
       timeout: 3s
       retries: 10
-
-  redis:
-    image: redis:8-alpine
-    profiles: ["worker"]
-    restart: unless-stopped
-    # A broker, not a database: no persistence needed.
-    command: ["redis-server", "--save", "", "--appendonly", "no"]
-    ports:
-      - "127.0.0.1:6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
-  adminer:
-    image: adminer:5
-    profiles: ["tools"]
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      ADMINER_DEFAULT_SERVER: postgres
-    ports:
-      - "127.0.0.1:8080:8080"
 
 volumes:
-  pgdata:
+  database:
