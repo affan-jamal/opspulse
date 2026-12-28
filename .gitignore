@@ -24,10 +24,6 @@ data/rejected/
 *.sqlite
 *.sqlite3
 
-# Node (Phase 8 dashboard)
-node_modules/
-.next/
-
 # IDE
 .vscode/
 .idea/

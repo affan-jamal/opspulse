@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OpsPulse: try to lose an order</title>
+    <meta name="description" content="A shop takes orders, a warehouse needs the same list. Kill the program that copies it, pull orders out, and watch OpsPulse put everything right." />
+    <meta name="theme-color" content="#c8dc98" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23c8dc98'/%3E%3Cg fill='%2335165c'%3E%3Cellipse cx='10.5' cy='16' rx='5' ry='12' transform='rotate(-20 10.5 16)'/%3E%3Cellipse cx='21.5' cy='16' rx='5' ry='12' transform='rotate(20 21.5 16)'/%3E%3C/g%3E%3C/svg%3E" />
+    <link rel="preload" href="besley.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Try to lose an order.</h1>
+        <p>A shop takes orders. A warehouse needs the same list, always. OpsPulse copies it, <strong>one stitch for every order</strong>, and repairs whatever you break.</p>
+      </header>
+
+      <section id="desk" aria-label="Break it yourself">
+        <canvas id="cloth" role="img" aria-label="A piece of knitting that grows to the right. Every stitch is an order in the warehouse's copy. Dots in front of it are orders that only the shop has. A missing stitch is a missing order."></canvas>
+        <p id="hint">Pull out some stitches</p>
+
+        <div class="said">
+          <p id="say" role="status">Loading the orders</p>
+          <p id="detail">&nbsp;</p>
+        </div>
+
+        <div class="controls">
+          <div class="harm">
+            <button type="button" class="main" data-do="kill">Kill the program</button>
+            <button type="button" id="pull">Pull out 20 stitches</button>
+            <button type="button" id="fail" aria-pressed="false">Make the shop fail</button>
+            <button type="button" data-do="delete">Delete 8 orders</button>
+            <button type="button" data-do="correct">Change 8 prices</button>
+            <button type="button" data-do="break">Send a broken order</button>
+          </div>
+          <fieldset>
+            <legend>Who does the copying?</legend>
+            <label><input type="radio" name="way" value="opspulse" checked /> OpsPulse</label>
+            <label><input type="radio" name="way" value="ordinary" /> An ordinary script</label>
+          </fieldset>
+        </div>
+
+        <ul class="key" aria-label="What the stitches mean">
+          <li><i class="created"></i>bought</li>
+          <li><i class="approved"></i>paid</li>
+          <li><i class="shipped"></i>on the way</li>
+          <li><i class="delivered"></i>delivered</li>
+          <li><i class="canceled"></i>cancelled or deleted</li>
+          <li><i class="dot"></i>only the shop has it</li>
+        </ul>
+        <p class="note" id="which"></p>
+      </section>
+
+      <section class="split">
+        <div>
+          <h2>What the warehouse sees</h2>
+          <p>People pack parcels from this list. An old list is worse than none, so it closes as soon as the copy is no longer up to date. An AI assistant that asks OpsPulse gets the same answer: fresh orders, or a clear no.</p>
+        </div>
+        <div class="list" id="list">
+          <p id="fresh">&nbsp;</p>
+          <table>
+            <thead><tr><th scope="col">Next to ship</th><th scope="col">Promised for</th><th scope="col">Value</th></tr></thead>
+            <tbody id="shipping"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="replay">
+        <h2>The real test: killed <span data-kills>100</span> times, not a stitch dropped</h2>
+        <p>This is a recording of the real program with <span data-orders>99,441</span> real orders. The shop kept failing, and the program was shut down at random moments. Every ring is a kill, and a dot at the top is a repair. The dark shape shows how busy the shop was.</p>
+        <canvas id="tape" role="img" aria-label="The recording as a piece of knitting that grows from left to right over its printed pattern. A ring hangs from the edge wherever the program was killed."></canvas>
+        <div class="player">
+          <button type="button" id="play">Play</button>
+          <input type="range" id="seek" min="0" max="1000" step="any" value="0" aria-label="Position in the recording" />
+          <p id="now">&nbsp;</p>
+        </div>
+        <p class="count" id="result"></p>
+      </section>
+
+      <section class="ways">
+        <h2>The same test without the safety nets</h2>
+        <p>Two ordinary ways to write such a program went through the same rounds. They were killed less often, because in some rounds they had already finished or crashed by themselves. Every hole is a place where orders are missing or wrong at the end.</p>
+        <div id="ways"></div>
+      </section>
+
+      <section class="why">
+        <h2>Why nothing is lost</h2>
+        <div>
+          <h3>The place is saved together with the orders</h3>
+          <p>Like a bookmark that moves in the same instant as the page is written. After a kill, the program continues exactly there.</p>
+          <button type="button" data-show="kill">Kill it and watch</button>
+        </div>
+        <div>
+          <h3>It asks again, more and more slowly</h3>
+          <p>A shop that is down is not helped by a hundred questions a second. Every failure makes the longest possible wait longer.</p>
+          <button type="button" data-show="fail">Make the shop fail</button>
+        </div>
+        <div>
+          <h3>It compares both lists</h3>
+          <p>Some changes come without any message, such as a deleted order. So both sides work out a short fingerprint for each day. Where they differ, that day is fetched again.</p>
+          <button type="button" data-show="delete">Delete orders in secret</button>
+        </div>
+        <div>
+          <h3>One bad order never stops the others</h3>
+          <p>An order with an impossible price is set aside and asked for again until the shop has repaired it. Everything behind it goes on.</p>
+          <button type="button" data-show="break">Send a broken one</button>
+        </div>
+      </section>
+
+      <footer>
+        <p>The orders are real and anonymised: the public <a href="https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce">Olist dataset</a> (CC BY-NC-SA 4.0). The shop’s system, its changes and its failures are simulated.</p>
+      </footer>
+      <canvas id="near" aria-hidden="true"></canvas>
+    </main>
+  </body>
+</html>
